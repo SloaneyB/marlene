@@ -1,69 +1,63 @@
 from .prompts import PROMPT
 from datetime import datetime
 from .functions import FUNCTION_DEFINITIONS
-import sys
-import os
+from ..audio_manager import AudioManager
+from ..config import settings
 
-# Add parent directory to path to import backend modules
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
-from backend.audio_manager import AudioManager
 
-VOICE = "aura-2-thalia-en"
+def build_settings() -> dict:
+    """Build the Deepgram agent settings payload.
 
-# Dynamically detect sample rate from audio input device
-_audio_manager = AudioManager()
-_device_index = _audio_manager.get_device_index()
-USER_AUDIO_SAMPLE_RATE = _audio_manager.get_device_sample_rate(_device_index)
+    Detects the microphone sample rate at call time (not import time)
+    so that importing this module has no side effects.
+    """
+    audio_manager = AudioManager()
+    device_index = audio_manager.get_device_index()
+    user_audio_sample_rate = audio_manager.get_device_sample_rate(device_index)
 
-USER_AUDIO_SECS_PER_CHUNK = 0.05
-USER_AUDIO_SAMPLES_PER_CHUNK = round(USER_AUDIO_SAMPLE_RATE * USER_AUDIO_SECS_PER_CHUNK)
-
-AGENT_AUDIO_SAMPLE_RATE = 16000
-AGENT_AUDIO_BYTES_PER_SEC = 2 * AGENT_AUDIO_SAMPLE_RATE
-
-AUDIO_SETTINGS = {
-    "input": {
-        "encoding": "linear16",
-        "sample_rate": USER_AUDIO_SAMPLE_RATE,
-    },
-    "output": {
-        "encoding": "linear16",
-        "sample_rate": AGENT_AUDIO_SAMPLE_RATE,
-        "container": "none",
-    },
-}
-
-LISTEN_SETTINGS = {
-    "provider": {
-        "type": "deepgram",
-        "model": "nova-3",
+    audio_settings = {
+        "input": {
+            "encoding": "linear16",
+            "sample_rate": user_audio_sample_rate,
+        },
+        "output": {
+            "encoding": "linear16",
+            "sample_rate": settings.audio_output_rate,
+            "container": "none",
+        },
     }
-}
 
-THINK_SETTINGS = {
-    "provider": {
-        "type": "anthropic",
-        "model": "claude-3-5-haiku-latest"
-    },
-    "prompt": PROMPT.format(
-        current_date=datetime.now().strftime("%A, %B %d, %Y")
-    ),
-    "functions": FUNCTION_DEFINITIONS,
-}
-
-SPEAK_SETTINGS = {
-    "provider": {
-        "type": "deepgram",
-        "model": VOICE,
+    listen_settings = {
+        "provider": {
+            "type": "deepgram",
+            "model": settings.stt_model,
+        }
     }
-}
 
-AGENT_SETTINGS = {
-    "language": "en",
-    "listen": LISTEN_SETTINGS,
-    "think": THINK_SETTINGS,
-    "speak": SPEAK_SETTINGS,
-    "greeting": "What's up dog?",
-}
+    think_settings = {
+        "provider": {
+            "type": "anthropic",
+            "model": settings.llm_model,
+        },
+        "prompt": PROMPT.format(
+            current_date=datetime.now().strftime("%A, %B %d, %Y")
+        ),
+        "functions": FUNCTION_DEFINITIONS,
+    }
 
-SETTINGS = {"type": "Settings", "audio": AUDIO_SETTINGS, "agent": AGENT_SETTINGS}
+    speak_settings = {
+        "provider": {
+            "type": "deepgram",
+            "model": settings.tts_voice,
+        }
+    }
+
+    agent_settings = {
+        "language": settings.agent_language,
+        "listen": listen_settings,
+        "think": think_settings,
+        "speak": speak_settings,
+        "greeting": settings.agent_greeting,
+    }
+
+    return {"type": "Settings", "audio": audio_settings, "agent": agent_settings}

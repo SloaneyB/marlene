@@ -6,12 +6,6 @@ import pvporcupine
 from typing import Callable, Optional, Awaitable
 from backend.audio_manager import AudioManager
 from backend.config import settings
-from dotenv import load_dotenv
-import os
-
-load_dotenv()
-
-PORCUPINE_ACCESS_KEY: str = os.getenv("PORCUPINE_ACCESS_KEY")
 
 logger = logging.getLogger(__name__)
 
@@ -39,19 +33,14 @@ class WakeWordDetector:
             logger.warning("Wake word detector already running")
             return
         
-        logger.info(f"Initializing Porcupine with keyword: '{settings.porcupine_keyword}'")
+        logger.info("Initializing Porcupine with keyword: 'Hey Marlene'")
         
         # Initialize Porcupine (only if not already initialized)
         if not self.porcupine:
             try:
-                # self.porcupine = pvporcupine.create(
-                #     access_key=settings.porcupine_access_key,
-                #     keywords=[settings.porcupine_keyword],
-                #     sensitivities=[settings.porcupine_sensitivity]
-                # )
                 logger.debug(f"From Settings, file path = {settings.porcupine_keyword_file_path}")
                 self.porcupine = pvporcupine.create(
-                    access_key=PORCUPINE_ACCESS_KEY,
+                    access_key=settings.porcupine_access_key,
                     keyword_paths=[settings.porcupine_keyword_file_path]
                     )
 
@@ -67,8 +56,8 @@ class WakeWordDetector:
         
         self.is_listening = True
         self._is_paused = False
-        logger.info(f"Listening for wake word: '{settings.porcupine_keyword}'")
-        
+        logger.info("Listening for wake word: 'Hey Marlene'")
+
         try:
             while self.is_listening:
                 # Skip processing if paused (stream closed)
@@ -84,11 +73,11 @@ class WakeWordDetector:
                 keyword_index = self.porcupine.process(pcm)
                 
                 if keyword_index >= 0:
-                    logger.info(f"Wake word '{settings.porcupine_keyword}' detected")
+                    logger.info("Wake word 'Hey Marlene' detected")
                     await self.on_wake_word()
                     # Only log resume message if not stopped
                     if self.is_listening:
-                        logger.info(f"Listening for wake word: '{settings.porcupine_keyword}'")
+                        logger.info("Listening for wake word: 'Hey Marlene'")
                     
         except KeyboardInterrupt:
             logger.info("Stopping wake word detection")
@@ -137,7 +126,7 @@ class WakeWordDetector:
         
         self._open_stream()
         self._is_paused = False
-        logger.info(f"Wake word detector resumed - listening for '{settings.porcupine_keyword}'")
+        logger.info("Wake word detector resumed - listening for 'Hey Marlene'")
     
     def stop(self):
         """Stop listening and cleanup resources."""

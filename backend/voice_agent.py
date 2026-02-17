@@ -1,18 +1,14 @@
 import asyncio
 import json
 import logging
-import os
-from dotenv import load_dotenv
+from pathlib import Path
 import websockets
 from pydub import AudioSegment
-from .voice_agent_config.settings import SETTINGS
+from .voice_agent_config.settings import build_settings
 from .audio_player import AudioPlayer
 from .audio_manager import AudioManager
 from .config import settings
 from .voice_agent_config.smart_home_controller import control_smart_home
-
-load_dotenv()
-DEEPGRAM_API_KEY: str = os.getenv("DEEPGRAM_API_KEY")
 
 logger = logging.getLogger(__name__)
 
@@ -26,17 +22,13 @@ class VoiceAgent:
         self._is_running = False
         
         # Load power-off sound
-        power_off_path = os.path.join(
-            os.path.dirname(__file__),
-            "voice_agent_config",
-            "power-off.mp3"
-        )
+        power_off_path = Path(__file__).parent / "voice_agent_config" / "power-off.mp3"
         try:
             # Load and decode MP3 to raw PCM audio
             audio = AudioSegment.from_mp3(power_off_path)
             # Convert to the format expected by AudioPlayer (16-bit PCM, mono/stereo)
             audio = audio.set_frame_rate(settings.audio_output_rate)
-            audio = audio.set_channels(settings.audio_channels)
+            audio = audio.set_channels(1)
             audio = audio.set_sample_width(2)  # 16-bit audio
             self._power_off_audio = audio.raw_data
             logger.info(f"Loaded power-off sound ({len(self._power_off_audio)} bytes)")
@@ -44,7 +36,7 @@ class VoiceAgent:
             logger.warning(f"Failed to load power-off sound: {e}")
             self._power_off_audio = None
 
-    async def listen(self, inactivity_timeout: int = 10):
+    async def listen(self, inactivity_timeout: int = None):
         """
         Establishes a websocket connection to Deepgram Agent API,
         sends microphone audio, and processes incoming responses.
@@ -53,11 +45,11 @@ class VoiceAgent:
             inactivity_timeout: Seconds of inactivity before closing connection (default: 10)
         """
         self._is_running = True
-        self._inactivity_timeout = inactivity_timeout
+        self._inactivity_timeout = inactivity_timeout or settings.inactivity_timeout
         
         try:
             headers = {
-                "Authorization": f"Token {DEEPGRAM_API_KEY}"
+                "Authorization": f"Token {settings.deepgram_api_key}"
             }
             
             async with websockets.connect(self.url, additional_headers=headers) as websocket:
@@ -74,8 +66,8 @@ class VoiceAgent:
                 self._mic_stream = self._audio_manager.open_input_stream(
                     device_index=device_index,
                     rate=detected_rate,
-                    chunk_size=settings.audio_chunk_size,
-                    channels=settings.audio_channels
+                    chunk_size=1024,
+                    channels=1
                 )
                 logger.info(f"Microphone stream opened (rate: {detected_rate}Hz)")
                 
@@ -112,7 +104,7 @@ class VoiceAgent:
                 # Read audio chunk from microphone (blocking, so use thread)
                 audio_data = await asyncio.to_thread(
                     self._mic_stream.read,
-                    settings.audio_chunk_size,
+                    1024,
                     exception_on_overflow=False
                 )
                 
@@ -229,7 +221,7 @@ class VoiceAgent:
     async def _send_settings(self):
         """Send settings configuration to Deepgram."""
         if self.connection:
-            await self.connection.send(json.dumps(SETTINGS))
+            await self.connection.send(json.dumps(build_settings()))
             logger.debug("SETTINGS sent successfully")
 
     # I've built this but it doesn't come up very often in my testing. I just wanted to account for it.
@@ -256,8 +248,8 @@ class VoiceAgent:
             logger.info("Playing power-off sound")
             self._audio_player.play(self._power_off_audio)
             # Wait for sound to finish playing (calculate duration based on audio length)
-            # Assuming 16-bit stereo at output_rate, bytes_per_second = rate * channels * 2
-            bytes_per_second = settings.audio_output_rate * settings.audio_channels * 2
+            # 16-bit mono at output_rate: bytes_per_second = rate * channels * 2
+            bytes_per_second = settings.audio_output_rate * 1 * 2
             duration = len(self._power_off_audio) / bytes_per_second
             # Add small buffer to ensure sound finishes
             await asyncio.sleep(duration + 0.5)

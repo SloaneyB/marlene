@@ -1,14 +1,10 @@
 # Function definitions for Marlene Voice Agent
 # These functions are provided to the LLM to enable tool use
 
-import os
-from dotenv import load_dotenv
+from ..config import settings
 
-load_dotenv()
-
-# Load device list from .env (natural language format)
-devices_str = os.getenv("SMART_HOME_DEVICES", "")
-DEVICE_LIST = [d.strip() for d in devices_str.split(",") if d.strip()]
+# Load device list from config
+DEVICE_LIST = [d.strip() for d in settings.smart_home_devices.split(",") if d.strip()]
 
 FUNCTION_DEFINITIONS = [
     {

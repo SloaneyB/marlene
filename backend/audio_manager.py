@@ -155,10 +155,10 @@ class AudioManager:
         Returns:
             PyAudio stream object
         """
-        rate = rate or settings.audio_rate
-        chunk_size = chunk_size or settings.audio_chunk_size
-        channels = channels or settings.audio_channels
-        
+        rate = rate or 16000
+        chunk_size = chunk_size or 1024
+        channels = channels or 1
+
         stream_kwargs = {
             "format": format,
             "channels": channels,
@@ -196,9 +196,9 @@ class AudioManager:
             PyAudio stream object
         """
         rate = rate or settings.audio_output_rate
-        chunk_size = chunk_size or settings.audio_chunk_size
-        channels = channels or settings.audio_channels
-        
+        chunk_size = chunk_size or 1024
+        channels = channels or 1
+
         stream_kwargs = {
             "format": format,
             "channels": channels,

@@ -32,7 +32,7 @@ class AudioPlayer:
             prefer_usb: Whether to prefer USB output devices (defaults to config)
         """
         self.sample_rate = sample_rate or settings.audio_output_rate
-        self.channels = channels or settings.audio_channels
+        self.channels = channels or 1
         self.prefer_usb = prefer_usb if prefer_usb is not None else settings.prefer_usb_audio
         
         self._audio_manager = AudioManager()

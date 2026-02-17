@@ -1,13 +1,8 @@
 import asyncio
 import logging
 import requests
-import os
-from dotenv import load_dotenv
+from ..config import settings
 from .utils import normalize_device_name
-
-load_dotenv()
-
-voice_monkey_token = os.getenv("VOICEMONKEY_API_TOKEN")
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +58,7 @@ async def control_smart_home(parameters):
         return
     
     # Build API URL
-    url = f"https://api-v2.voicemonkey.io/trigger?token={voice_monkey_token}&device={endpoint}"
+    url = f"https://api-v2.voicemonkey.io/trigger?token={settings.voicemonkey_api_token}&device={endpoint}"
     
     # Make API call
     try:
